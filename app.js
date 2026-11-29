@@ -287,6 +287,7 @@ const defaults = {
   fontSize: 15,
   foreground: "#f5f5f6",
   background: "#191b22",
+  pageBackground: "#101116",
   alpha: 100,
   texture: false,
   toolbarFloating: false,
@@ -427,13 +428,14 @@ function apply() {
     "--size": cfg.fontSize + "px",
     "--text": cfg.foreground,
     "--surface": cfg.background,
+    "--bg": cfg.pageBackground,
     "--row": cfg.rowHeight + "px",
     "--toolbar-alpha": cfg.alpha / 100,
   }))
     document.documentElement.style.setProperty(k, v);
   for (let x of ["font", "fontSize", "foreground", "background"]) $("#" + x).value = cfg[x];
   $("#alpha").value=cfg.alpha;
-  for(let [id,key] of Object.entries({globalFont:'font',globalFontSize:'fontSize',globalForeground:'foreground',globalBackground:'background'}))$('#'+id).value=cfg[key];
+  for(let [id,key] of Object.entries({globalFont:'font',globalFontSize:'fontSize',globalForeground:'foreground',globalBackground:'pageBackground',globalSurface:'background'}))$('#'+id).value=cfg[key];
   $('#tableWidth').value=cfg.tableWidth||'';$('#tableHeight').value=cfg.tableHeight||'';
   $('#tableArea').style.width=cfg.tableWidth ? cfg.tableWidth+'px' : '';
   $('#tableWrap').style.height=cfg.tableHeight ? cfg.tableHeight+'px' : '';
@@ -814,13 +816,14 @@ $('#selectRow').onclick=()=>{if(!anchorCell){toast('Сначала нажмит�
 $('#rangeMode').onclick=()=>{rangeMode=!rangeMode;anchorCell=null;$('#rangeMode').setAttribute('aria-pressed',String(rangeMode));toast(rangeMode?'Нажмите первую и последнюю ячейки диапазона':'Режим диапазона выключен')};
 for(let key of ['font','fontSize','foreground','background'])$('#'+key).oninput=e=>{if(!selection.size){toast('Сначала выделите ячейку или столбец');return}let v=key==='fontSize'?Math.max(12,Math.min(22,+e.target.value||15)):e.target.value;for(let id of selection){cfg.cellStyles[id]||={};cfg.cellStyles[id][key]=v}saveLocal();applyCellStyles()};
 $('#alpha').oninput=e=>{cfg.alpha=+e.target.value;apply()};$('#texture').onclick=()=>{cfg.texture=!cfg.texture;apply()};
-for(let [id,key] of Object.entries({globalFont:'font',globalFontSize:'fontSize',globalForeground:'foreground',globalBackground:'background'}))$('#'+id).oninput=e=>{cfg[key]=key==='fontSize'?Math.max(12,Math.min(22,+e.target.value||15)):e.target.value;apply()};
+for(let [id,key] of Object.entries({globalFont:'font',globalFontSize:'fontSize',globalForeground:'foreground',globalBackground:'pageBackground',globalSurface:'background'}))$('#'+id).oninput=e=>{cfg[key]=key==='fontSize'?Math.max(12,Math.min(22,+e.target.value||15)):e.target.value;apply()};
 $('#config').onclick=()=>{configList();$('#configPanel').hidden=!$('#configPanel').hidden};$('#closeConfig').onclick=()=>$('#configPanel').hidden=true;
-for(let [id,key,min] of [['tableWidth','tableWidth',280],['tableHeight','tableHeight',200]])$('#'+id).onchange=e=>{cfg[key]=e.target.value?Math.max(min,Math.min(3000,+e.target.value||min)):0;apply();saveLocal()};
+function scaleColumns(ratio,original){for(let c of activeColumns())cfg.widths[c]=Math.max(50,Math.min(700,Math.round((original[c]||150)*ratio)))}
+for(let [id,key,min] of [['tableWidth','tableWidth',280],['tableHeight','tableHeight',200]])$('#'+id).onchange=e=>{let previous=$('#tableArea').getBoundingClientRect().width;cfg[key]=e.target.value?Math.max(min,Math.min(3000,+e.target.value||min)):0;if(key==='tableWidth'&&cfg[key])scaleColumns(cfg[key]/previous,{...cfg.widths});apply();saveLocal()};
 $('#resetDimensions').onclick=()=>{cfg.tableWidth=0;cfg.tableHeight=0;apply();saveLocal()};
-let sizing=null;$('#tableResize').addEventListener('pointerdown',e=>{e.preventDefault();let area=$('#tableArea').getBoundingClientRect(),table=$('#tableWrap').getBoundingClientRect();sizing={kind:'table',x:e.clientX,y:e.clientY,w:area.width,h:table.height};e.target.setPointerCapture(e.pointerId)});
+let sizing=null;$('#tableResize').addEventListener('pointerdown',e=>{e.preventDefault();let area=$('#tableArea').getBoundingClientRect(),table=$('#tableWrap').getBoundingClientRect();sizing={kind:'table',x:e.clientX,y:e.clientY,w:area.width,h:table.height,widths:{...cfg.widths}};e.target.setPointerCapture(e.pointerId)});
 $('#head').addEventListener('pointerdown',e=>{let el=e.target.closest('[data-resize-column]');if(!el)return;e.preventDefault();e.stopPropagation();let col=el.dataset.resizeColumn;sizing={kind:'column',col,x:e.clientX,w:cfg.widths[col]||150};el.setPointerCapture(e.pointerId)});
-document.addEventListener('pointermove',e=>{if(!sizing)return;if(sizing.kind==='table'){cfg.tableWidth=Math.max(280,Math.min(3000,Math.round(sizing.w+e.clientX-sizing.x)));cfg.tableHeight=Math.max(200,Math.min(3000,Math.round(sizing.h+e.clientY-sizing.y)));$('#tableArea').style.width=cfg.tableWidth+'px';$('#tableWrap').style.height=cfg.tableHeight+'px';$('#tableWidth').value=cfg.tableWidth;$('#tableHeight').value=cfg.tableHeight}else{cfg.widths[sizing.col]=Math.max(50,Math.min(700,Math.round(sizing.w+e.clientX-sizing.x)));let cols=activeColumns();document.documentElement.style.setProperty('--columns',cols.map(c=>(cfg.widths[c]||150)+'px').join(' '));document.documentElement.style.setProperty('--table-width',cols.reduce((n,c)=>n+(cfg.widths[c]||150),0)+'px')}});
+document.addEventListener('pointermove',e=>{if(!sizing)return;if(sizing.kind==='table'){cfg.tableWidth=Math.max(280,Math.min(3000,Math.round(sizing.w+e.clientX-sizing.x)));cfg.tableHeight=Math.max(200,Math.min(3000,Math.round(sizing.h+e.clientY-sizing.y)));scaleColumns(cfg.tableWidth/sizing.w,sizing.widths);let cols=activeColumns();document.documentElement.style.setProperty('--columns',cols.map(c=>(cfg.widths[c]||150)+'px').join(' '));document.documentElement.style.setProperty('--table-width',cols.reduce((n,c)=>n+(cfg.widths[c]||150),0)+'px');$('#tableArea').style.width=cfg.tableWidth+'px';$('#tableWrap').style.height=cfg.tableHeight+'px';$('#tableWidth').value=cfg.tableWidth;$('#tableHeight').value=cfg.tableHeight}else{cfg.widths[sizing.col]=Math.max(50,Math.min(700,Math.round(sizing.w+e.clientX-sizing.x)));let cols=activeColumns();document.documentElement.style.setProperty('--columns',cols.map(c=>(cfg.widths[c]||150)+'px').join(' '));document.documentElement.style.setProperty('--table-width',cols.reduce((n,c)=>n+(cfg.widths[c]||150),0)+'px')}});
 document.addEventListener('pointerup',()=>{if(sizing){sizing=null;saveLocal()}});document.addEventListener('pointercancel',()=>{if(sizing){sizing=null;saveLocal()}});
 
 document
