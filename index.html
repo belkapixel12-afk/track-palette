@@ -37,8 +37,8 @@ async function selectRoute(){
  let ok=results.filter(Boolean).sort((a,b)=>a.ms-b.ms);if(!ok.length)throw Error('Нет соединения с базой через Cloudflare и Яндекс');route=ok[0].which;
 }
 async function api(path,body){
- const headers=body?{'Content-Type':'application/json'}:{}; const token=sessionStorage.getItem(TOKEN_KEY);if(token)headers.Authorization='Bearer '+token;
- async function run(which){const r=await fetch(routeUrl(which,path),{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(10000)});let v=await r.json();if(!r.ok){let e=Error(v.error||'Ошибка соединения');e.status=r.status;throw e}return v}
+ const token=sessionStorage.getItem(TOKEN_KEY);
+ async function run(which){const headers=body?{'Content-Type':'application/json'}:{};if(token){if(which==='yandex')headers['X-Track-Palette-Session']=token;else headers.Authorization='Bearer '+token}const r=await fetch(routeUrl(which,path),{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(10000)});let v=await r.json();if(!r.ok){let e=Error(v.error||'Ошибка соединения');e.status=r.status;throw e}return v}
  try{return await run(route)}catch(e){if(body||(e.status&&e.status<500))throw e;let other=route==='direct'?'yandex':'direct';let result=await run(other);route=other;return result}
 }
 async function startLogin(provider){
