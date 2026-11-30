@@ -40,10 +40,12 @@
  $('#rows').addEventListener('click',ev=>{let id=ev.target.closest('[data-profile]')?.dataset.profile;if(!id)return;let r=Object.values(reviews).flat().find(x=>x.id===id);if(r)$('#profileContent').innerHTML=`<div class="pv-view">${hero(r,appearance(r))}</div>`});
  function preview(){let r={display_name:$p('#profileName').value.trim()||me.provider_name||me.display_name,description:$p('#profileDescription').value,custom_avatar:picture,provider_avatar:me.provider_avatar,avatar_url:picture||me.provider_avatar};$p('#profileHero').innerHTML=hero(r,draft,true)}
  function btn(label,key,value,current,visual=''){return `<button class="pv-choice" type="button" data-pv-key="${e(key)}" data-pv-value="${e(value)}" aria-pressed="${String(value===current)}" title="${e(label)}" aria-label="${e(label)}">${visual||e(label)}</button>`}
+ function customEmojiKey(){return 'trackPaletteCustomEmoji:'+String(me?.id||'')}
+ function customEmojis(){try{let list=JSON.parse(localStorage.getItem(customEmojiKey())||'[]');return Array.isArray(list)?[...new Set(list.filter(x=>typeof x==='string'&&x.trim()&&x.length<=64))].slice(0,50):[]}catch{return []}}
  function options(){
   $p('#pvMood').innerHTML=moods.map(x=>btn(x||'Без настроения','mood',x,draft.mood,x||'∅')).join('');
   $p('#pvKind').innerHTML=[['emoji','Эмодзи'],['icon','Набор иконок'],['account','Аккаунт'],['photo','Своё фото']].map(([k,n])=>btn(n,'avatarKind',k,draft.avatarKind)).join('');
-  $p('#pvEmoji').hidden=draft.avatarKind!=='emoji';$p('#pvCustomEmojiBox').hidden=draft.avatarKind!=='emoji';$p('#pvEmoji').innerHTML=[...emojis,...(!emojis.includes(draft.emoji)?[draft.emoji]:[])].map(x=>btn('Эмодзи '+x,'emoji',x,draft.emoji,e(x))).join('');
+  $p('#pvEmoji').hidden=draft.avatarKind!=='emoji';$p('#pvCustomEmojiBox').hidden=draft.avatarKind!=='emoji';$p('#pvEmoji').innerHTML=[...new Set([...emojis,...customEmojis(),draft.emoji])].map(x=>btn('Эмодзи '+x,'emoji',x,draft.emoji,e(x))).join('');
   $p('#pvIcons').hidden=draft.avatarKind!=='icon';$p('#pvIcons').innerHTML=window.PALETTE_GAME_ICONS.map((src,i)=>btn('Иконка '+(i+1),'icon',String(i),String(draft.icon),`<img src="${src}" alt="">`)).join('');
   $p('#pvPhotoBox').hidden=draft.avatarKind!=='photo';
   $p('#pvShape').innerHTML=[['circle','Круг'],['round','Скруглённый'],['square','Квадрат']].map(([k,n])=>btn(n,'shape',k,draft.shape)).join('');
@@ -57,7 +59,7 @@
  $('#profileButton').onclick=open;
  $('#profileForm').addEventListener('input',ev=>{if(ev.target.id==='profileName'){nickSelection.clear();nameEditor()}if(ev.target.id==='pvStatus')draft.status=ev.target.value;if(ev.target.id==='pvFrameWidth')draft.frameWidth=+ev.target.value;if(ev.target.id==='pvFrameAnimate')draft.frameAnimate=ev.target.checked;if(['pvX','pvY','pvSize'].includes(ev.target.id)&&draft.items[activeOrn]){draft.items[activeOrn][{pvX:'ax',pvY:'ay',pvSize:'size'}[ev.target.id]]=+ev.target.value;syncOld()}if(['pvStatus','pvX','pvY','pvSize','pvFrameWidth','pvFrameAnimate','profileName','profileDescription'].includes(ev.target.id))preview()});
  $('#profileForm').addEventListener('click',ev=>{let t=ev.target.closest('button');if(!t)return;
-  if(t.id==='pvAddEmoji'){let value=$p('#pvCustomEmoji').value.trim();if(!value){problem('Введите символ или эмодзи');return}draft.emoji=value;draft.avatarKind='emoji';problem();options();preview();return}
+  if(t.id==='pvAddEmoji'){let value=$p('#pvCustomEmoji').value.trim();if(!value){problem('Введите символ или эмодзи');return}let saved=customEmojis();if(!saved.includes(value)&&!emojis.includes(value)){if(saved.length>=50){problem('Можно добавить до 50 своих символов');return}saved.push(value);try{localStorage.setItem(customEmojiKey(),JSON.stringify(saved))}catch{problem('Не удалось сохранить список символов в браузере');return}}draft.emoji=value;draft.avatarKind='emoji';problem();options();preview();return}
   if(t.dataset.nickIndex!==undefined){let i=+t.dataset.nickIndex;nickSelection.has(i)?nickSelection.delete(i):nickSelection.add(i);nameEditor();return}
   if(t.id==='pvNickClear'){applyNick('c','');applyNick('f','');return}
   if(t.dataset.layer!==undefined){activeOrn=+t.dataset.layer;options();preview();return}
